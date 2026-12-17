@@ -324,26 +324,3 @@ conversation.addEventListener('click',e=>{
 });
 $('#newChat').addEventListener('click',()=>{window.khCtx=''});
 })();
-
-const result = window.OfflineKnowledge.search(userMessage);
-
-if (result) {
-  displayMessage(
-    "assistant",
-    result.answer
-  );
-} else {
-  displayMessage(
-    "assistant",
-    "در حال حاضر از طریق شبکه محلی در حال پاسخ‌گویی به شما هستم. برای اتصال به دنیای هوش مصنوعی و دریافت پاسخ‌های هوشمندتر، لطفاً فیلترشکن خود را روشن کنید."
-  );
-}
-```
-
-توجه: نام `displayMessage` و `userMessage` نمونه است و باید با نام تابع و متغیر واقعی پروژه‌ات هماهنگ شود.
-
----
-
-**یک نکته مهم:** این فقط بانک اولیه است، نه یک میلیون سؤال. نمی‌خواهیم یک میلیون سؤال تکراری و بی‌کیفیت بسازیم.
-
-نیما، فعلاً همین مرحله را انجام بده. بعد بگو انجام شد تا سراغ اتصال دقیق به کد اصلی پروژه برویم.
