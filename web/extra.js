@@ -21,7 +21,7 @@
   var wl0=q('#welcome');
   if(wl0&&!q('#vpnNote')){
     var vn=d.createElement('div');vn.id='vpnNote';vn.className='vpn-note';
-    vn.textContent='به‌خاطر تحریم‌ها، برای پرسیدن سؤال از کافی‌نت هوشمند باید فیلترشکن خودتان روشن باشد.\nو برای ورود به سایت‌های ایرانی، فیلترشکن خود را خاموش کنید.';
+    vn.textContent='پاسخ‌های هوشمند فقط با اینترنت آزاد (فیلترشکن روشن) کار می‌کنند.\nراهنمای خدمات و باز کردن سایت‌های رسمی بدون آن هم کار می‌کند؛ برای ورود به سایت‌های ایرانی فیلترشکن را خاموش کنید.';
     wl0.insertBefore(vn,wl0.firstChild);
   }
 
@@ -85,19 +85,27 @@
         }
       }catch(e){}
       var n=0;
+      var FALLBACK='پاسخ هوشمند فعلاً در دسترس نیست (برای آن اینترنت آزاد لازم است). می‌توانید از «انتخاب از خدمات» یا ذره‌بین بالای صفحه استفاده کنید؛ راهنمای خدمات و سایت‌های رسمی بدون آن هم کار می‌کنند.';
+      var okAnswer=function(t){return new Response(JSON.stringify({answer:t,sources:[]}),{status:200,headers:{'Content-Type':'application/json'}})};
+      var offline=function(){
+        var la=null;
+        try{la=window.khLocalAnswer?window.khLocalAnswer(m):null}catch(x){}
+        return okAnswer(la||FALLBACK);
+      };
       var go=function(){
         var c=new AbortController();
-        var t=setTimeout(function(){c.abort()},30000);
+        var t=setTimeout(function(){c.abort()},12000);
         return of(u,Object.assign({},o,{signal:c.signal})).then(function(r){
           clearTimeout(t);
-          if(!r.ok){
-            if(r.status>=500&&n<2){n++;return go()}
-          }
-          return r;
-        }).catch(function(e){
+          if(r.ok)return r;
+          if(r.status>=500&&n<1){n++;return go()}
+          return r.clone().json().then(function(j){
+            if(j&&typeof j.answer==='string'&&j.answer)return okAnswer(j.answer);
+            return offline();
+          }).catch(function(){return offline()});
+        }).catch(function(){
           clearTimeout(t);
-          if(n<2){n++;return go()}
-          return new Response(JSON.stringify({answer:'لطفاً فیلترشکن را روشن کنید.',sources:[]}),{status:200,headers:{'Content-Type':'application/json'}});
+          return offline();
         });
       };
       return go();
@@ -186,6 +194,67 @@
   window.addEventListener('resize',place);
   setInterval(place,1500);
   render();
+})();
+
+// ===== پاسخ‌های محلی: وقتی هوش مصنوعی در دسترس نیست، از اطلاعات داخل برنامه جواب می‌دهیم =====
+(function(){
+  var s=document.createElement('script');s.src='qa.js';s.async=true;document.head.appendChild(s);
+  function norm(t){
+    return String(t||'').toLowerCase()
+      .replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[أإآ]/g,'ا').replace(/ؤ/g,'و').replace(/ئ/g,'ی').replace(/ء/g,'')
+      .replace(/[\u064B-\u065F\u0670\u0640]/g,'')
+      .replace(/[\u200c\u200d\u200e\u200f]/g,' ')
+      .replace(/[۰-۹]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-1728)})
+      .replace(/[٠-٩]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-1584)})
+      .replace(/[^\u0600-\u06FFa-z0-9\s]/g,' ').replace(/\s+/g,' ').trim();
+  }
+  var NOTE='\n\nاین پاسخ از اطلاعات داخل برنامه است (بدون اینترنت آزاد). برای پاسخ هوشمند، فیلترشکن را روشن کنید.';
+  var CHECK='نشانی را با دقت بنویسید و مطمئن شوید با https و پسوند .ir یا .gov.ir باز می‌شود. رمز و کد پیامکی را فقط خودتان و فقط روی همان سایت وارد کنید.';
+  function variants(n){
+    var a=[norm(n)],x=a[0];
+    var y=x.replace(/ ایران$/,'');if(y!==x)a.push(y);
+    var z=x.replace(/^(سازمان|شرکت|وزارت|بانک) /,'');if(z!==x&&z.length>=4)a.push(z);
+    return a;
+  }
+  function keys(e){
+    if(e._k)return e._k;
+    var k=[];
+    if(e.k)e.k.split('|').forEach(function(p){p=norm(p);if(p.length>=3)k.push(p)});
+    if(e.t==='s'){variants(e.n).forEach(function(p){if(p.length>=4)k.push(p)});k.push(norm(e.d))}
+    return e._k=k;
+  }
+  function build(e){
+    if(e.t==='f')return e.a;
+    if(e.t==='s')return 'نشانی سایت «'+e.n+'»: '+e.d+'\n\n'+CHECK+'\n\nبرای باز کردن، ذره‌بین بالای صفحه را بزنید و نام را بنویسید.';
+    var site=e.d?' ('+e.d+')':'';
+    return 'برای «'+e.n+'» از «'+e.o+'»'+site+' اقدام کنید.\n\n۱) شرایط و مدارک را در سایت یا اطلاعیهٔ رسمی همین مرجع بخوانید.\n۲) مدارک هویتی را آماده کنید؛ رمز، کد پیامکی یا اطلاعات کارت را در این گفتگو ننویسید.\n۳) با روش ورود رسمی و با کنترل خودتان وارد شوید.\n۴) رسید و کد رهگیری را نگه دارید و نتیجه را در همان سایت پیگیری کنید.\n\nاین یک راهنمای کلی است؛ شرایط، هزینه و مهلت را از سایت رسمی تأیید کنید.';
+  }
+  window.khLocalAnswer=function(msg){
+    var Q=window.KH_QA;if(!Q||!Q.length)return null;
+    var qn=' '+norm(msg)+' ',best=null,bs=0;
+    for(var i=0;i<Q.length;i++){
+      var ks=keys(Q[i]);
+      for(var j=0;j<ks.length;j++){
+        if(ks[j].length>bs&&qn.indexOf(ks[j])>-1){bs=ks[j].length;best=Q[i]}
+      }
+    }
+    return best?build(best)+NOTE:null;
+  };
+})();
+
+// وقتی پاسخ محلی داده‌ایم، کارت «هنوز درست متوجه نشدم» برنامه نیاید
+(function(){
+  var cv=document.getElementById('conversation');if(!cv)return;
+  new MutationObserver(function(){
+    var last=cv.lastElementChild;if(!last)return;
+    var t=last.innerText||'';
+    if(t.indexOf('انگار هنوز درست متوجه نشدم')<0)return;
+    var prev=last.previousElementSibling;
+    while(prev&&!(prev.classList&&prev.classList.contains('user'))){
+      if((prev.innerText||'').indexOf('اطلاعات داخل برنامه')>-1){last.remove();return}
+      prev=prev.previousElementSibling;
+    }
+  }).observe(cv,{childList:true});
 })();
 
 // ===== اصلاح اسلاید ۵ معرفی: فقط آنچه واقعاً در برنامه هست =====
