@@ -1,0 +1,26 @@
+name: Restore app.js and index.html
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Restore from the good commit
+        run: |
+          SHA=$(git log --format=%H -n 1 --grep="Replace demo wording with real-version wording")
+          if [ -z "$SHA" ]; then echo "Good commit not found."; exit 1; fi
+          echo "Restoring from $SHA"
+          git checkout "$SHA" -- web/app.js web/index.html
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          if git diff --cached --quiet; then
+            echo "Already identical. Nothing to restore."
+          else
+            git commit -m "Restore app.js and index.html from good version"
+            git push
+          fi
